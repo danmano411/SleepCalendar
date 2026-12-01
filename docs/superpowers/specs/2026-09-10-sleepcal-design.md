@@ -26,7 +26,7 @@ when no sleep was logged.
 | Missing night | **Placeholder** "❔ Sleep (not logged)" at the median bed/wake time of the last 7 logged nights. |
 | Cutoff | Placeholder written once it is past **3:00 PM** on the wake day with no data. |
 | Ownership | **Your edits win.** The app updates an event only while it is exactly as the app last wrote it. Edited → locked forever. Deleted → never recreated. |
-| Split sleep / naps | Sessions < 60 min apart merge into one block. The block overlapping midnight–6 AM is the night; everything else is a nap with its own event. |
+| Split sleep / naps | Sessions < 60 min apart merge into one block. The block overlapping midnight–6 AM (or a 3 h+ block starting before noon) is the night; everything else is a nap with its own event. |
 | Event look | One block bed→wake, title `😴 Sleep · 7h 23m`, score, stages and wake gaps in the description. |
 | Build | Small Kotlin Android app, sideloaded onto a RedMagic 10 Pro (NX789J), Android 15. |
 
@@ -104,7 +104,9 @@ Constants at the top of `Planner.kt`: `MERGE_GAP = 60 min`, `NIGHT_WINDOW = 00:0
 2. **Merge**: sort by start; a session starting less than `MERGE_GAP` after the running block's
    end (or overlapping it) joins the block. Positive gaps between merged sessions are recorded.
 3. **Classify**: a block overlapping `[D 00:00, D 06:00)` is a night candidate for day D (check D =
-   local date of block start and the day after; first match wins). The candidate with the longest
+   local date of block start and the day after; first match wins). A block of at least
+   `LATE_NIGHT_MIN = 3 h` starting before noon is a candidate for its start date too (a late night
+   that began after 6 AM; added 2026-12-01). The candidate with the longest
    in-bed time is **the night for D**, key `night:YYYY-MM-DD`. Every other block is a **nap**, key
    `nap:YYYY-MM-DDTHH:MM` (local start).
 4. **Desired events** within the horizon (nights with D ≥ today − 2; naps starting on or after

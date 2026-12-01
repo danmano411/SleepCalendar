@@ -14,6 +14,7 @@ import java.util.Locale
 // Tuning knobs. Local times are in the zone of `now`.
 val MERGE_GAP: Duration = Duration.ofMinutes(60)
 val NIGHT_END: LocalTime = LocalTime.of(6, 0) // the night window is [00:00, 06:00)
+val LATE_NIGHT_MIN: Duration = Duration.ofHours(3) // a sleep this long starting before noon is still the night
 val PLACEHOLDER_CUTOFF: LocalTime = LocalTime.of(15, 0)
 const val HORIZON_DAYS = 3L
 const val MEDIAN_NIGHTS = 7
@@ -44,11 +45,16 @@ fun merge(sessions: List<Session>): List<Block> {
     return blocks
 }
 
-/** The day D whose [D 00:00, D 06:00) window [b] overlaps: its start date, else the next day. */
+/**
+ * The day D whose [D 00:00, D 06:00) window [b] overlaps: its start date, else the next day. A block of at least
+ * [LATE_NIGHT_MIN] starting before noon is its start date's night too (a late night that began after 6 AM).
+ */
 fun nightDay(b: Block, zone: ZoneId): LocalDate? {
     val first = b.start.atZone(zone).toLocalDate()
     return listOf(first, first.plusDays(1)).firstOrNull { d ->
         b.start < d.atTime(NIGHT_END).atZone(zone).toInstant() && b.end > d.atStartOfDay(zone).toInstant()
+    } ?: first.takeIf {
+        b.start < first.atTime(LocalTime.NOON).atZone(zone).toInstant() && Duration.between(b.start, b.end) >= LATE_NIGHT_MIN
     }
 }
 
