@@ -69,6 +69,18 @@ class PlannerTest {
         assertEquals(1, naps.size)
     }
 
+    @Test fun `a long sleep starting after 6am but before noon is that day's night`() {
+        val (nights, naps) = classify(merge(listOf(session(at("2026-11-21", "06:18"), at("2026-11-21", "14:39")))), zone)
+        assertEquals(setOf(LocalDate.parse("2026-11-21")), nights.keys)
+        assertTrue(naps.isEmpty())
+    }
+
+    @Test fun `a short morning sleep is still a nap`() {
+        val (nights, naps) = classify(merge(listOf(session(at("2026-11-21", "08:00"), at("2026-11-21", "10:30")))), zone)
+        assertTrue(nights.isEmpty())
+        assertEquals(1, naps.size)
+    }
+
     @Test fun `the longest night candidate wins and the other becomes a nap`() {
         val (nights, naps) = classify(merge(listOf(
             session(at("2026-09-09", "22:00"), at("2026-09-10", "01:00")),
