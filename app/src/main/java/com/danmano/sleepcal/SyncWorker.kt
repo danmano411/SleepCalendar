@@ -5,6 +5,11 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -29,6 +34,30 @@ const val SYNC_NOW = "sync-now"
 fun schedule(context: Context) {
     val request = PeriodicWorkRequestBuilder<SyncWorker>(30, TimeUnit.MINUTES).build()
     WorkManager.getInstance(context).enqueueUniquePeriodicWork("sync", ExistingPeriodicWorkPolicy.KEEP, request)
+    val jobs = context.getSystemService(JobScheduler::class.java)
+    if (jobs.getPendingJob(WATCHDOG_JOB) == null) jobs.schedule(
+        JobInfo.Builder(WATCHDOG_JOB, ComponentName(context, Watchdog::class.java))
+            .setPeriodic(TimeUnit.HOURS.toMillis(1))
+            .setPersisted(true)
+            .build(),
+    )
+}
+
+private const val WATCHDOG_JOB = 1 // WorkManager keeps its jobs in its own namespace, so no clash
+
+/**
+ * WorkManager's job is not persisted: after a reboot it is only restored when BOOT_COMPLETED wakes the app. After a
+ * dead-battery boot on 2026-11-19 that never happened and nothing synced for 11 days. This job is persisted, so it
+ * survives reboots on its own; starting the process makes WorkManager restore its missing jobs, and schedule() covers
+ * the rest.
+ */
+class Watchdog : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        schedule(this)
+        return false
+    }
+
+    override fun onStopJob(params: JobParameters) = false
 }
 
 fun syncNow(context: Context) {
